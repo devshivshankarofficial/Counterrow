@@ -72,6 +72,14 @@ JSON uses numbers for integers and finite reals. Use a parser that preserves lar
 
 `--report` writes a report on either outcome. `--sql` and `--save-data` write only on a difference. Use a fresh output directory for each CI job to avoid mistaking an old file for a new result.
 
+## Database export
+
+Use `--save-db FILE` or call `counterrow.output.save_database(report, path)` with a failing report. A matching CLI run leaves the destination untouched. The Python function raises `CaseError` for a report without a discrepancy.
+
+The exporter creates a fresh in-memory database and inserts only the reduced rows using the same parameter binding and deferred foreign key checks as the search. This keeps earlier candidates out of the file. The export preserves schema objects such as indexes and views. It adds no metadata tables or query results.
+
+SQLite backs up the committed database to a temporary file beside the destination. After an integrity check, the exporter publishes the closed file with a hard link. If the destination already exists or the filesystem lacks hard-link support, the export fails without replacing the destination. Use `--sql` for a portable text script that also includes the queries.
+
 ## Development checks
 
 The standard library suite needs no installation. Optional checks use Ruff, mypy and Playwright in a development environment.

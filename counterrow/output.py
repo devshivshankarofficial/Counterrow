@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 import math
 import sqlite3
+from contextlib import closing
 from dataclasses import asdict
 from importlib.resources import files
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from .model import CaseError, Comparison, QueryResult, Report, Value, size
-from .runner import quote
+from .runner import Runner, quote
 
 
 def literal(value: Value) -> str:
@@ -40,6 +43,35 @@ def fixture_sql(report: Report) -> str:
             values = ", ".join(map(literal, row))
             lines.append(f"INSERT INTO {quote(table.name)} ({names}) VALUES ({values});")
     return "\n".join(lines) + "\n"
+
+
+def save_database(report: Report, destination: Path) -> None:
+    """Create a new SQLite file containing only the schema and reduced input."""
+    if report.fixture is None:
+        raise CaseError("No discrepancy to export")
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    # A fresh runner avoids retaining deleted rows from earlier, larger probes.
+    # Publish only a closed, complete database. A hard link also fails safely
+    # if another process creates the destination during export.
+    try:
+        with TemporaryDirectory(dir=destination.parent) as folder:
+            staged = Path(folder) / "fixture.sqlite"
+            with closing(Runner(report.case, report.mode)) as runner:
+                runner.db.execute("BEGIN")
+                runner.db.execute("PRAGMA defer_foreign_keys = ON")
+                if not runner.populate(report.fixture):
+                    raise CaseError("Reduced input failed constraint checks during export")
+                runner.db.commit()
+                with closing(sqlite3.connect(staged)) as db:
+                    runner.db.backup(db)
+                    if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                        raise CaseError("Exported database failed SQLite integrity checks")
+            destination.hardlink_to(staged)
+    except FileExistsError as exc:
+        raise CaseError(f"Refusing to overwrite {destination}") from exc
+    except sqlite3.Error as exc:
+        raise CaseError(f"Database export failed: {exc}") from exc
 
 
 def _terminated(sql: str) -> str:

@@ -252,19 +252,23 @@ class Runner:
                 raise CaseError(f"{label}: result exceeds {MAX_RESULT_ROWS} rows")
             return QueryResult(tuple(col[0] for col in cursor.description), rows)
 
+    def populate(self, fixture: Fixture) -> bool:
+        """Load a candidate inside the caller's transaction, checking deferred keys."""
+        try:
+            for insert, rows in zip(self.inserts, fixture, strict=True):
+                if rows:
+                    self.db.executemany(insert, rows)
+            return self.db.execute("PRAGMA foreign_key_check").fetchone() is None
+        except sql.IntegrityError:
+            return False
+        except sql.Error as exc:
+            raise CaseError(f"fixture: {exc}") from exc
+
     def probe(self, fixture: Fixture) -> Comparison | None:
         """None denotes a rejected input, never an agreement."""
         with self._snapshot():
-            try:
-                for insert, rows in zip(self.inserts, fixture, strict=True):
-                    if rows:
-                        self.db.executemany(insert, rows)
-                if self.db.execute("PRAGMA foreign_key_check").fetchone():
-                    return None
-            except sql.IntegrityError:
+            if not self.populate(fixture):
                 return None
-            except sql.Error as exc:
-                raise CaseError(f"fixture: {exc}") from exc
             return Comparison(
                 self._query("before", self.case.before),
                 self._query("after", self.case.after),
