@@ -1,4 +1,4 @@
-"""Two complementary searches. SQLite decides whether a generated input is legal."""
+"""Two complementary searches. The target database decides whether a generated input is legal."""
 
 from __future__ import annotations
 
@@ -101,8 +101,11 @@ def _hints(case: Case) -> dict[str, list[Value]]:
 
 
 def _pool(column: Column, hints: list[Value]) -> tuple[Value, ...]:
-    if column.affinity == "text":
-        values: list[Value] = [str(v) for v in hints]
+    values: list[Value]
+    if column.affinity == "boolean":
+        values = [True, False]
+    elif column.affinity == "text":
+        values = [str(v) for v in hints]
         values.extend(["a", "b", "", "A", "0", " ", "c", "d"])
     elif column.affinity == "blob":
         values = [*hints, b"a", b"b", b"", b"c", b"d"]
@@ -129,7 +132,7 @@ def validate(tables: tuple[Table, ...], domains: Domains, exhaustive: bool) -> N
             or not values
             or not all(map(_valid, values))
         ):
-            raise CaseError(f"{name} needs a nonempty array of SQLite values")
+            raise CaseError(f"{name} needs a nonempty array of supported input values")
     if exhaustive and (missing := names - domains.keys()):
         raise CaseError("Exhaustive search needs domains for " + ", ".join(sorted(missing)))
 
@@ -235,7 +238,7 @@ def samples(
             data.append(group)
 
         # Choose one parent for the whole composite key. Propagate inherited
-        # keys through chains, independent of declaration order. SQLite will
+        # keys through chains, independent of declaration order. The database will
         # reject incompatible cycles and domain overrides.
         links = []
         for i, table in enumerate(tables):

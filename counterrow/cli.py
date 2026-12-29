@@ -20,7 +20,10 @@ def parser() -> argparse.ArgumentParser:
     commands = root.add_subparsers(dest="command", required=True)
     sample = commands.add_parser("demo", help="verify the installation with a built-in SQL example")
     sample.add_argument("--report", type=Path, help="write a new offline HTML file")
-    run = commands.add_parser("check", help="compare two SELECT queries on SQLite")
+    run = commands.add_parser("check", help="compare two SELECT queries")
+    run.add_argument(
+        "--engine", choices=["sqlite", "postgres", "postgresql", "mysql"], default="sqlite"
+    )
     run.add_argument("case", type=Path, help="directory with schema.sql, before.sql and after.sql")
     run.add_argument("--before", type=Path, help="override before.sql with this file")
     run.add_argument("--after", type=Path, help="override after.sql with this file")
@@ -64,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "demo":
             return demo(args.report)
+        if args.save_db and args.engine != "sqlite":
+            raise CaseError("--save-db requires SQLite. Use --sql for a native reproduction.")
         if args.seed is not None and (args.exhaustive is not None or args.data):
             raise CaseError("--seed applies only to sampling")
         if args.data and args.domains:
@@ -90,6 +95,7 @@ def main(argv: list[str] | None = None) -> int:
         report = check(
             case,
             mode=args.mode,
+            engine=args.engine,
             seed=args.seed or 0,
             trials=400 if args.trials is None else args.trials,
             domains=domains,

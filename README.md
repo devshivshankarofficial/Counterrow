@@ -2,11 +2,11 @@
 
 [![Test suite](https://github.com/devshivshankarofficial/Counterrow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/devshivshankarofficial/Counterrow/actions/workflows/ci.yml)
 
-**Find a small database where two SQLite queries disagree.**
+**Find a small database where two SQL queries disagree.**
 
 A billing query can run without errors and still count one payment twice. Give Counterrow your schema, the original query and a proposed rewrite. It generates inputs, runs both queries and removes rows until the discrepancy is easy to inspect. Keep the result as a regression test or send a reviewer a single offline HTML file.
 
-Python 3.11+ · SQLite 3.37+ · Standard library only · Runs locally
+Python 3.11+ · SQLite by default · [PostgreSQL and MySQL](docs/servers.md) with optional drivers
 
 [Quick start](#quick-start) · [Bring your own queries](#test-your-own-queries) · [Python API](#use-as-a-library) · [How it works](docs/design.md) · [Contributing](CONTRIBUTING.md)
 
@@ -40,6 +40,20 @@ Run `python3 scripts/build_zipapp.py` from the source folder. Copy just `dist/co
 python3 counterrow.pyz demo
 python3 counterrow.pyz check path/to/case --report review.html
 ~~~
+
+## PostgreSQL and MySQL
+
+Run both queries on the same native engine. Counterrow uses the server's catalog, constraints, SQL dialect and comparison rules when executing each query. The default SQLite mode still needs no extra packages.
+
+**Use a disposable test server with trusted SQL.** Counterrow creates a temporary PostgreSQL schema or a fresh MySQL database. It never needs a connection to production. See the [server setup and permissions guide](docs/servers.md) for the environment variables and local Docker examples.
+
+~~~sh
+python3 -m pip install ".[postgres,mysql]"
+counterrow check examples/billing --engine postgres --report pg.html --sql pg.sql
+counterrow check examples/billing --engine mysql --report mysql.html --sql mysql.sql
+~~~
+
+Each command returns 1 for the intentional billing discrepancy. The exported scripts use the selected engine's SQL syntax. For the Python API, pass `engine="postgres"` or `engine="mysql"` to `check`.
 
 ## Find the billing bug
 
@@ -126,7 +140,7 @@ Create a directory containing three UTF-8 files.
 
 | File | Contents |
 | --- | --- |
-| `schema.sql` | SQLite table definitions, optionally indexes and views |
+| `schema.sql` | Table definitions for your engine, optionally indexes and views |
 | `before.sql` | One deterministic read-only reference query |
 | `after.sql` | One deterministic read-only candidate query |
 | `domains.json` (optional) | Allowed input values keyed by exact table and column name |
@@ -144,7 +158,7 @@ For example, this file sets the values to try in two order columns.
 python3 -m counterrow check path/to/case --seed 42 --trials 1000 --report out/review.html
 ~~~
 
-The sampler reads SQLite schema metadata and looks for literals in common predicates. It tries empty tables, repeated values, NULLs, shared parents and missing children. Use domains to steer it toward business rules. Check the coverage summary for tables that stayed empty.
+The sampler reads database schema metadata and looks for literals in common predicates. It tries empty tables, repeated values, NULLs, shared parents and missing children. Use domains to steer it toward business rules. Check the coverage summary for tables that stayed empty.
 
 | Goal | Options |
 | --- | --- |
@@ -157,7 +171,7 @@ The sampler reads SQLite schema metadata and looks for literals in common predic
 | Write evidence | `--report FILE`, `--sql FILE`, `--save-data FILE` |
 | Integrate with another tool | `--json` |
 
-The default **bag** comparison keeps duplicate counts and ignores output order. **Set** ignores duplicate counts too. **Ordered** compares rows by position. Use a complete, deterministic sort order for that mode. All modes compare values by position and SQLite storage class. Column aliases may change. An integer 1 and a real 1.0 differ.
+The default **bag** comparison keeps duplicate counts and ignores output order. **Set** ignores duplicate counts too. **Ordered** compares rows by position. Use a complete, deterministic sort order for that mode. All modes compare values by position and the value types returned by the database driver. Column aliases may change. An integer 1 and a real 1.0 differ.
 
 Exit codes are **0** for no difference found, **1** for a reproducible difference and **2** for an error. A successful sample cannot establish equivalence. Use [the search and limits guide](docs/design.md) to interpret the evidence.
 
@@ -200,7 +214,7 @@ print(fixture_sql(result))  # A single row with age 18
 python3 -m unittest discover -v
 ~~~
 
-The integration tests use real in-memory SQLite databases. [The design guide](docs/design.md) covers reduction guarantees, safety, the JSON format and optional browser tests. [CI](.github/workflows/ci.yml) checks the package, examples and offline report.
+The default suite uses in-memory SQLite databases. [Server tests](docs/servers.md) run against PostgreSQL 16 and MySQL 8.4 in CI. [The design guide](docs/design.md) covers reduction guarantees, safety, the JSON format and optional browser tests. [CI](.github/workflows/ci.yml) checks the package, examples and offline report.
 
 Use trusted SQL and synthetic or redacted inputs. Reports embed query text, domains and example data. Exported databases contain the reduced rows in plain SQLite format. Review them before sharing.
 

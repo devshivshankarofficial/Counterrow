@@ -49,3 +49,48 @@ jobs:
       - run: mypy counterrow
       - run: python -m playwright install --with-deps chromium
       - run: python -m tests.browser_smoke
+
+  databases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: counterrow
+          POSTGRES_PASSWORD: localtest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d counterrow"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: localtest
+          MYSQL_ROOT_HOST: "%"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -plocaltest"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    env:
+      COUNTERROW_POSTGRES_DSN: postgresql://postgres:localtest@127.0.0.1:5432/counterrow
+      COUNTERROW_MYSQL_DSN: mysql://root:localtest@127.0.0.1:3306
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python -m pip install ".[postgres,mysql]"
+      - name: Test PostgreSQL 16
+        run: COUNTERROW_TEST_ENGINE=postgres python -m unittest tests.test_servers -v
+      - name: Test MySQL 8.4
+        run: COUNTERROW_TEST_ENGINE=mysql python -m unittest tests.test_servers -v
+      - name: Verify the finite billing search on both engines
+        run: |
+          for engine in postgres mysql; do
+            counterrow check examples/billing --engine "$engine" --domains examples/billing/finite.json \
+              --exhaustive 5 --after examples/billing/fixed.sql --json > "$engine.json"
+            python -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["stats"]["checked"]==101' "$engine.json"
+          done
