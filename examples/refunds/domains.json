@@ -1,0 +1,4 @@
+{
+  "sales.id": [1, 2],
+  "refunds.sale_id": [1, 2, null]
+}

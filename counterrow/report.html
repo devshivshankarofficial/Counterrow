@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Counterrow</title>
+<style>
+:root{
+  --fg:#192222;--muted:#596662;--line:#dce2df;--soft:#f4f7f5;--paper:white;
+  --accent:#c74020;--red:#ac3417;--rose:#ffede6;--green:#116348;--mint:#e1f5e9;
+  --blue:#254bb6;--ice:#eaf0ff;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--fg);
+  background:#f5f7f5;font-synthesis:none
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,pre{margin:0}
+[hidden]{display:none!important}
+button,code,pre,table{font:inherit}
+button{cursor:pointer;border:0;background:none;color:inherit;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:580;padding:8px 11px}
+button:hover{background:#e8eeeb}
+button:focus-visible,input:focus-visible{outline:3px solid #527bee;outline-offset:3px}
+svg{flex:none;vertical-align:middle}
+.wrap{width:min(1176px,92%);margin:auto}
+.bar{background:white;border-bottom:1px solid var(--line)}
+.flex,.bar .wrap,.logo,.title,.tools,.tabs,.name{display:flex;align-items:center}
+.flex,.bar .wrap,.title{justify-content:space-between;gap:12px}
+.bar .wrap{min-height:72px}
+.name,.tools,.logo{gap:10px}
+.logo{font-weight:760;letter-spacing:-.85px;font-size:21px;gap:9px}
+.logo svg{color:#ec4a21}
+.name{min-width:0}
+.path{color:#717c78;font:14px var(--mono);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.path::before{content:"/";margin:0 15px 0 6px;color:#abb4b1}
+.primary{background:var(--fg);color:white;padding:10px 15px}
+.primary:hover{background:#354340}
+.title{padding:34px 0 30px;gap:24px}
+.title>div:first-child{min-width:0}
+h1{font-size:clamp(30px,3.3vw,43px);letter-spacing:-1.8px;line-height:1.18;font-weight:670;display:flex;align-items:center;gap:14px}
+h1 .icon{display:grid;place-items:center;width:43px;height:43px;border-radius:12px;background:#fce4d9;color:var(--accent);flex:none}
+h1.ok .icon{background:var(--mint);color:var(--green)}
+#detail{color:var(--muted);margin-top:11px;overflow-wrap:anywhere}
+code,pre,table,.tag,.count,.stat strong,.pill{font-family:var(--mono)}
+#detail code{font-size:14px;color:var(--fg)}
+.stats{display:flex;gap:23px;flex:none}
+.stat{display:grid;gap:4px;padding-left:24px;border-left:1px solid #d2dad6}
+.stat span,.pill{font-size:11px;color:var(--muted);font-weight:640;text-transform:uppercase;letter-spacing:1px}
+.stat strong{font-size:19px;font-weight:550;letter-spacing:-.6px}
+main{display:grid;grid-template-columns:minmax(0, .8fr) minmax(0,1.35fr);align-items:start;gap:22px}
+.card{background:white;border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 4px #112c1b04;min-width:0;overflow:hidden}
+section{padding:22px 24px 24px}
+h2{font-weight:650;font-size:18px;letter-spacing:-.5px}
+.hint,footer,dialog p{color:var(--muted);font-size:13px}
+.hint{margin-top:6px}
+#reset{color:var(--blue);font-size:12px;margin:-7px}
+#reset:disabled{background:none;color:#727e7a;cursor:default}
+.group{padding-top:21px;min-width:0}
+h3,.count,.tag{font-size:13px}
+h3{display:flex;align-items:center;gap:8px;font-weight:620;min-width:0;overflow-wrap:anywhere}
+h3 svg{color:#77847d}
+.count{color:var(--muted);font-size:12px;flex:none}
+.scroll{margin-top:10px;overflow:auto;border:1px solid var(--line);border-radius:8px;max-height:300px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:13px;font-variant-numeric:tabular-nums;white-space:pre}
+th,td{padding:9px 14px}
+th{background:#f5f7f6;color:#5c6865;font-size:12px;font-weight:500;position:sticky;top:0}
+td{border-top:1px solid #e6ebe8}
+.empty{font:13px system-ui;color:var(--muted);text-align:center;padding:14px}
+.null{color:#755b95;font-style:italic}
+.check{width:32px;padding-right:0}
+.check svg{color:#84918b}
+input[type=checkbox]{accent-color:#253532;cursor:pointer;width:16px;height:16px;vertical-align:middle;margin:0}
+tr:has(input):hover{background:#f5f8f6}
+tr.off td:not(.check){color:#87928e;text-decoration:line-through}
+#inspector{min-width:0;display:grid;gap:20px}
+.results{display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr));padding-top:20px}
+.side{min-width:0}
+.side h3:before{content:"";width:8px;height:8px;background:var(--blue);border-radius:50%}
+.side+.side h3:before{background:var(--accent)}
+td.mark{background:var(--ice);color:var(--blue);font-weight:650}
+.side+.side td.mark{background:var(--rose);color:var(--red)}
+.results td{height:48px;font-size:14px}
+.pill{font-size:10px;letter-spacing:.65px;line-height:19px;padding:2px 8px;background:var(--soft);border-radius:5px}
+.pill.matched{color:var(--green);background:var(--mint)}
+.source>div{padding:10px 13px 0 15px;border-bottom:1px solid var(--line);gap:4px}
+.tabs{overflow:auto;gap:5px}
+.tabs button{position:relative;color:var(--muted);border-radius:0;padding:9px 10px 15px;white-space:nowrap}
+.tabs button:hover{background:var(--soft)}
+.tabs button[aria-pressed=true]{color:var(--fg)}
+.tabs button[aria-pressed=true]::after{content:"";position:absolute;bottom:0;left:6px;right:6px;background:var(--accent);height:2px}
+#copy{margin-bottom:8px;color:var(--muted);flex:none}
+pre{font-size:13px;line-height:1.85;overflow:auto;padding:18px 22px 22px 0;max-height:430px;tab-size:2}
+.line{display:block;counter-increment:line;min-height:1.85em;width:max-content}
+.line::before{content:counter(line);display:inline-block;width:2.6em;text-align:right;margin-right:1.6em;color:#89948f;user-select:none}
+.kw{color:#5a40a1;font-weight:bold}
+.str{color:#167253}
+.num{color:#ac401a}
+.comment{color:#697972;font-style:italic}
+footer{padding:22px 1px 34px;font-size:12px}
+dialog{width:min(92%,495px);border:1px solid var(--line);background:white;color:var(--fg);border-radius:14px;padding:22px 26px}
+dialog::backdrop{background:#142e2860}
+dialog p{margin:15px 0}
+dl{margin:16px 0 0}
+dl>div{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+dt{color:var(--muted);min-width:0;overflow-wrap:anywhere}
+dd{margin:0;font-family:var(--mono);overflow-wrap:anywhere;text-align:right}
+@media(max-width:970px){
+  main{grid-template-columns:minmax(0,1fr) minmax(0,1.38fr);gap:14px}
+  .stats{gap:13px}.stat{padding-left:14px}section{padding:18px}
+  .results{gap:12px}th,td{padding:8px 10px}
+}
+@media(max-width:800px){
+  .wrap{width:min(94%,650px)}main{grid-template-columns:minmax(0,1fr)}
+  .title{align-items:flex-start;flex-direction:column;padding:24px 0;gap:18px}
+  .stats{gap:20px}.stat:first-child{padding-left:0;border:0}.stat{padding-left:20px}
+  .stat span{font-size:10px}.stat strong{font-size:16px}
+  .path{display:none}.bar .wrap{min-height:64px}.logo{font-size:18px}
+  .tools{gap:0}.tools button{font-size:12px}
+  #inputs{order:1}#inspector{display:contents}.source{order:2}
+  footer.flex{flex-direction:column;align-items:start;gap:4px}
+}
+@media(max-width:520px){
+  .wrap{width:92%}.results{grid-template-columns:1fr}
+  .tools button span,#copy span{display:none}.tools button{padding:11px}
+  #detail{font-size:14px}.tabs{gap:0}.tabs button{padding-inline:7px}
+  .source>div{padding-left:6px;padding-right:6px}.tag{font-size:12px}
+  .line::before{margin-right:1em;width:2em}
+  .title{gap:14px}h1{letter-spacing:-1.15px;gap:10px}
+  h1 .icon{width:36px;height:36px}
+}
+@media print{button{display:none!important}.scroll,pre{max-height:none;overflow:visible}.card{break-inside:avoid}.wrap{width:100%}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="wrap">
+    <div class="name">
+      <div class="logo">
+        <svg aria-hidden="true" viewBox="0 0 32 32" width="30" height="30" fill="currentColor">
+          <path d="M3 2h26a2 2 0 0 1 2 2v5H1V4a2 2 0 0 1 2-2ZM1 12h18l-5 8H1zm22 0h8v8H18zM1 23h30v5a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z"/>
+        </svg>Counterrow
+      </div>
+      <span class="path" id="case"></span>
+    </div>
+    <div class="tools">
+      <button id="details" title="Run details" aria-label="Run details" data-icon="info"><span>Run details</span></button>
+      <button class="primary" id="save" title="Download the original reduced case" aria-label="Download reproduction SQL" data-icon="download"><span>Download SQL</span></button>
+    </div>
+  </div>
+</header>
+<div class="wrap">
+  <div class="title">
+    <div aria-live="polite">
+      <h1 id="verdict"></h1>
+      <p id="detail"></p>
+    </div>
+    <div id="stats" class="stats"></div>
+  </div>
+  <main>
+    <section id="inputs" class="card">
+      <div class="flex">
+        <h2 id="label">Input tables</h2>
+        <button id="reset" data-icon="undo" disabled>Reset</button>
+      </div>
+      <p class="hint" id="guide"></p>
+      <div id="data"></div>
+    </section>
+    <div id="inspector">
+      <section class="card" id="results">
+        <div class="flex"><h2>Query results</h2><span class="pill" id="reason"></span></div>
+        <div class="results" id="pair"></div>
+      </section>
+      <div class="source card">
+        <div class="flex">
+          <div class="tabs" id="tabs" role="group" aria-label="SQL files"></div>
+          <button id="copy" title="Copy SQL" aria-label="Copy SQL" data-icon="copy"><span>Copy</span></button>
+        </div>
+        <pre id="code"></pre>
+      </div>
+    </div>
+  </main>
+  <footer class="flex"><span id="foot"></span><span id="engine"></span></footer>
+</div>
+<dialog id="modal" aria-labelledby="modal-title">
+  <div class="flex"><h2 id="modal-title">Run details</h2><button aria-label="Close" id="close" data-icon="close"></button></div>
+  <p id="explanation"></p>
+  <dl id="metadata"></dl>
+</dialog>
+<noscript>Enable JavaScript to explore this offline report.</noscript>
+<script type="application/json" id="payload"><!--DATA--></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const report = JSON.parse($("payload").textContent);
+const {stats, tables, comparison, removals} = report;
+const paths = {
+  info: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.25",
+  download: "M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4M12 3v12m-5-5 5 5 5-5",
+  undo: "M3 4v6h6M3 10a9 9 0 1 1 1 7",
+  copy: "M9 9h12v12H9zM15 5V3H3v12h2",
+  table: "M3 4h18v16H3ZM3 10h18M10 10v10",
+  lock: "M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3",
+  close: "M5 5l14 14M5 19 19 5",
+  diff: "M4 9h16M4 15h16M16 4 8 20",
+  ok: "M4 12l5 5L20 6"
+};
+function icon(name, size=16) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", paths[name]);
+  Object.entries({width:size, height:size, viewBox:"0 0 24 24", fill:"none", stroke:"currentColor",
+    "stroke-width":size>20?2.4:1.8,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"
+  }).forEach(([k,v]) => svg.setAttribute(k,v));
+  svg.append(path);
+  return svg;
+}
+function el(tag, text="", cls="") {
+  const node = document.createElement(tag);
+  node.className = cls;
+  node.textContent = text;
+  return node;
+}
+function count(n, label="row") { return n+" "+label+(n===1?"":"s"); }
+function stat(label, value) {
+  const box=el("div","","stat");
+  box.append(el("span",label),el("strong",value));
+  $("stats").append(box);
+}
+function meta(label, value) {
+  const box=el("div");
+  box.append(el("dt",label),el("dd",value));
+  $("metadata").append(box);
+}
+document.querySelectorAll("[data-icon]").forEach(b=>b.prepend(icon(b.dataset.icon)));
+document.title = report.case.name+" · Counterrow";
+$("case").textContent = report.case.name;
+$("engine").textContent = "SQLite "+report.sqlite_version+"  ·  Offline report";
+$("save").hidden = !report.sql;
+$("save").onclick = () => {
+  const url = URL.createObjectURL(new Blob([report.sql],{type:"application/sql"}));
+  const a=el("a");
+  a.href=url;
+  a.download="counterrow.sql";
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$("details").onclick=()=>$("modal").showModal();
+$("close").onclick=()=>$("modal").close();
+const scope = {
+  sample: "Sampling can find a counterexample but cannot prove equivalence.",
+  exhaustive: "Only the supplied domains and row bound are in scope. The search stops at the first difference.",
+  fixture: "This run tested the supplied INSERT statements. It did not generate other initial inputs."
+};
+$("explanation").textContent=scope[stats.strategy];
+meta("Case", report.case.name);
+meta("SQLite", report.sqlite_version);
+meta("Strategy", stats.strategy);
+if(stats.seed !== null) meta("Seed",stats.seed);
+if(stats.bound !== null) meta("Total row bound",stats.bound);
+meta("Comparison", report.mode);
+meta("Inputs checked",stats.checked);
+meta("Invalid inputs",stats.invalid);
+if(stats.repeated) meta("Repeated inputs",stats.repeated);
+if(comparison) {
+  meta("Reduction",stats.reduction);
+  meta("Subsets checked",stats.shrink_checks);
+}
+for(const [column, values] of Object.entries(report.domains)){
+  meta(column,values.join(", "));
+}
+const total=tables.reduce((sum,t)=>sum+(t.rows?.length||0),0);
+if(comparison) {
+  stat("Input rows",stats.initial_size===total ? total : stats.initial_size+" → "+total);
+  stat("Tables",tables.filter(t=>t.rows.length).length);
+} else {
+  stat("Checked",stats.checked);
+  stat("Invalid",stats.invalid);
+}
+stat("Mode",report.mode);
+const modes={bag:"Row order is ignored. Duplicate counts matter.",ordered:"Rows are compared in output order.",set:"Row order and duplicate counts are ignored."};
+$("foot").textContent=modes[report.mode];
+function grid(data, label, control, mark) {
+  const wrap=el("div","","scroll");
+  const table=el("table");
+  table.setAttribute("aria-label",label);
+  const head=table.createTHead().insertRow();
+  if(control) head.append(el("th","","check"));
+  data.columns.forEach(name=>head.append(el("th",name)));
+  const body=table.createTBody();
+  if(!data.rows.length) {
+    const cell=el("td","No rows","empty");
+    cell.colSpan=data.columns.length+(control?1:0);
+    body.insertRow().append(cell);
+  }
+  data.rows.forEach((row,i)=>{
+    const tr=body.insertRow();
+    if(control) control(tr,i);
+    row.forEach((v,j)=>{
+      const td=el("td",v,v==="NULL"?"null":"");
+      if(mark && mark(i,j)) td.classList.add("mark");
+      tr.append(td);
+    });
+  });
+  wrap.append(table);
+  return wrap;
+}
+function heading(name,n,table=false) {
+  const bar=el("div","","flex");
+  const h=el("h3",name);
+  if(table) {h.prepend(icon("table"));h.classList.add("tag");}
+  bar.append(h,el("span",count(n),"count"));
+  return bar;
+}
+const switches=[];
+function inputs(){
+  $("reset").hidden=!removals.length;
+  $("guide").textContent=removals.length
+    ? "Uncheck one row at a time to test its effect."
+    : total ? "Rows from the reduced input." : "The empty database is enough to show the difference.";
+  tables.forEach((t,i)=>{
+    const group=el("div","","group");
+    const bar=heading(t.name,t.rows.length,true);
+    function control(tr,j) {
+      const r=removals.find(r=>r.table===i && r.row===j);
+      const td=el("td","","check");
+      if(!r.outcome) {
+        td.title="Removing this row violates a database constraint.";
+        td.append(icon("lock"));
+        td.setAttribute("aria-label",td.title);
+      } else {
+        const box=el("input");
+        box.type="checkbox";box.checked=true;
+        box.setAttribute("aria-label","Include "+t.name+" row "+(j+1));
+        box.onchange=()=>show(box.checked?null:r);
+        switches.push({box,tr,r});
+        td.append(box);
+      }
+      tr.append(td);
+    }
+    group.append(bar,grid(t,t.name,removals.length?control:null));
+    $("data").append(group);
+  });
+  if(removals.length && !switches.length) {
+    $("guide").textContent="Each single deletion would violate a database constraint.";
+  }
+}
+function verdict(diff,title) {
+  const tile=el("span","","icon");
+  tile.append(icon(diff?"diff":"ok",27));
+  $("verdict").className=diff?"":"ok";
+  $("verdict").replaceChildren(tile,title);
+}
+function show(removal=null) {
+  switches.forEach(({box,tr,r})=>{
+    box.checked=removal!==r;
+    tr.classList.toggle("off",removal===r);
+  });
+  $("reset").disabled=!removal;
+  $("save").querySelector("span").textContent=removal?"Original SQL":"Download SQL";
+  const {before,after,reason}=removal?.outcome || comparison;
+  verdict(reason,reason?"Queries disagree":"Queries agree");
+  $("reason").textContent=reason||"Match";
+  $("reason").classList.toggle("matched",!reason);
+  const single=before.rows.length===1 && after.rows.length===1;
+  const comparable=before.columns.length===after.columns.length;
+  const aligned=(single || report.mode==="ordered") && comparable;
+  const different=single && comparable ? before.rows[0].map((v,i)=>v!==after.rows[0][i]?i:-1).filter(i=>i>=0) : [];
+  const detail=$("detail");
+  if(removal) {
+    detail.replaceChildren("Excluding ",el("code",tables[removal.table].name)," row "+(removal.row+1)+
+      (reason?" still produces different results.":" makes both results match."));
+  } else if(different.length===1) {
+    const j=different[0];
+    detail.replaceChildren(el("code",before.columns[j])," changed from ",el("code",before.rows[0][j])," to ",el("code",after.rows[0][j]),".");
+  } else if(!comparable) {
+    detail.textContent="The output changed from "+count(before.columns.length,"column")+" to "+count(after.columns.length,"column")+".";
+  } else if(before.rows.length!==after.rows.length) {
+    detail.textContent="The output changed from "+count(before.rows.length)+" to "+count(after.rows.length)+".";
+  } else {
+    detail.textContent="The highlighted values differ on the same input rows.";
+  }
+  const pair=$("pair");pair.replaceChildren();
+  for(const [label, data, other] of [["Before",before,after],["After",after,before]]) {
+    const side=el("div","","side");
+    const changed=new Set(data.changed);
+    const mark=(i,j)=>changed.has(i) && (!aligned || data.rows[i][j]!==other.rows[i]?.[j]);
+    side.append(heading(label,data.rows.length),grid(data,label,null,mark));
+    pair.append(side);
+  }
+}
+$("reset").onclick=()=>show();
+if(comparison){
+  inputs();
+  show();
+} else {
+  verdict(false,"No difference found");
+  $("detail").textContent=scope[stats.strategy];
+  $("guide").textContent="Largest table sizes among the valid inputs.";
+  $("results").hidden=$("reset").hidden=true;
+  $("label").textContent="Coverage";
+  $("data").append(grid({columns:["table","max rows"],rows:tables.map((t,i)=>[t.name,stats.max_rows[i]])},"Coverage"));
+}
+const snippets={Before:report.case.before, After:report.case.after, Schema:report.case.schema};
+if(report.sql) snippets.Replay=report.sql;
+let active;
+const tokens=/('--[^']*'|'(?:''|[^'])*'|"(?:""|[^"])*"|--.*|\b(?:SELECT|WITH|AS|DISTINCT|JOIN|LEFT|INNER|FULL|ON|FROM|WHERE|GROUP|ORDER|BY|HAVING|AND|OR|IS|IN|BETWEEN|NOT|NULL|EXISTS|LIMIT|OFFSET|UNION|ALL|COUNT|AVG|MAX|MIN|SUM|INSERT|INTO|VALUES|CREATE|TABLE|PRIMARY|KEY|CHECK|REFERENCES|BEGIN|COMMIT|PRAGMA|INTEGER|TEXT|REAL|BLOB|\d+)\b)/gi;
+function select(label) {
+  active=label;
+  for(const tab of $("tabs").children) tab.setAttribute("aria-pressed",tab.textContent===label);
+  const out=$("code");out.replaceChildren();
+  snippets[label].trim().split("\n").forEach(line=>{
+    const node=el("span","","line");
+    line.split(tokens).forEach((part,i)=>{
+      if(!(i%2)) node.append(part);
+      else node.append(el("span",part,part.startsWith("--")?"comment":/^['"]/.test(part)?"str":/^\d/.test(part)?"num":"kw"));
+    });
+    out.append(node);
+  });
+  out.scrollLeft=out.scrollTop=0;
+}
+Object.keys(snippets).forEach(label=>{
+  const tab=el("button",label);
+  tab.onclick=()=>select(label);
+  $("tabs").append(tab);
+});
+select("Before");
+$("copy").onclick=async()=>{
+  const text=snippets[active];
+  let copied=false;
+  try { await navigator.clipboard.writeText(text);copied=true; }
+  catch {
+    const temp=el("textarea");temp.value=text;document.body.append(temp);temp.select();
+    copied=document.execCommand("copy");temp.remove();
+  }
+  $("copy").replaceChildren(icon(copied?"ok":"close"),el("span",copied?"Copied":"Copy failed"));
+  setTimeout(()=>$("copy").replaceChildren(icon("copy"),el("span","Copy")),1500);
+};
+</script>
+</body>
+</html>

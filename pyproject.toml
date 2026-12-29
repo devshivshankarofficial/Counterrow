@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "counterrow"
+version = "0.1.0"
+description = "Find a small SQLite database where two queries disagree."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []
+keywords = ["sqlite", "sql", "differential-testing", "delta-debugging"]
+
+[project.urls]
+Repository = "https://github.com/devshivshankarofficial/Counterrow"
+Issues = "https://github.com/devshivshankarofficial/Counterrow/issues"
+
+[project.scripts]
+counterrow = "counterrow.cli:main"
+
+[tool.setuptools]
+packages = ["counterrow"]
+
+[tool.setuptools.package-data]
+counterrow = ["report.html", "py.typed"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["E501"]
