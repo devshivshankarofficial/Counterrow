@@ -5,9 +5,12 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date, time, timedelta
+from decimal import Decimal
 from typing import Literal, TypeAlias
+from uuid import UUID
 
-Value: TypeAlias = int | float | str | bytes | None
+Value: TypeAlias = int | float | str | bytes | Decimal | date | time | timedelta | UUID | None
 Row: TypeAlias = tuple[Value, ...]
 Rows: TypeAlias = tuple[Row, ...]
 # A fixture is ordered by table, then by insertion order within each table.
@@ -137,6 +140,8 @@ class Report:
     comparison: Comparison | None
     removals: tuple[Removal, ...]
     domains: Domains
+    engine: str
+    engine_version: str
 
     @property
     def different(self) -> bool:

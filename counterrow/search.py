@@ -21,13 +21,14 @@ from .model import (
     subset,
 )
 from .runner import Runner
+from .server import ServerRunner
 
 EXACT_LIMIT = 10
 MAX_SHRINK_CHECKS = 512
 MAX_REMOVALS = 16
 
 
-def _reduce(runner: Runner, fixture: Fixture) -> tuple[Fixture, int, str]:
+def _reduce(runner: Runner | ServerRunner, fixture: Fixture) -> tuple[Fixture, int, str]:
     """Delete chunks for large witnesses, then search the remaining power set by size."""
     checks = 0
     original = size(fixture)
@@ -64,7 +65,7 @@ def _reduce(runner: Runner, fixture: Fixture) -> tuple[Fixture, int, str]:
     return fixture, checks, label
 
 
-def _removals(runner: Runner, fixture: Fixture) -> tuple[Removal, ...]:
+def _removals(runner: Runner | ServerRunner, fixture: Fixture) -> tuple[Removal, ...]:
     if size(fixture) > MAX_REMOVALS:
         return ()
     result: list[Removal] = []
@@ -84,6 +85,7 @@ def check(
     case: Case,
     *,
     mode: Mode = "bag",
+    engine: str = "sqlite",
     seed: int = 0,
     trials: int = 400,
     domains: Domains | None = None,
@@ -102,7 +104,12 @@ def check(
     if data is not None and (domains is not None or exhaustive is not None):
         raise CaseError("Use data alone, without domains or exhaustive search")
 
-    with closing(Runner(case, mode)) as runner:
+    if engine == "postgresql":
+        engine = "postgres"
+    if engine not in {"sqlite", "postgres", "mysql"}:
+        raise CaseError(f"Unknown engine {engine!r}")
+    backend = Runner(case, mode) if engine == "sqlite" else ServerRunner(case, mode, engine)
+    with closing(backend) as runner:
         tables = runner.tables
         if domains is None:
             domains = {}
@@ -178,6 +185,8 @@ def check(
         )
         return Report(
             case=case,
+            engine=engine,
+            engine_version=runner.version,
             mode=mode,
             tables=tables,
             stats=stats,

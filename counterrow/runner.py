@@ -131,6 +131,8 @@ _UNSTABLE = {
 
 
 class Runner:
+    version = sql.sqlite_version
+
     def __init__(self, case: Case, mode: Mode):
         self.case = case
         self.mode = mode

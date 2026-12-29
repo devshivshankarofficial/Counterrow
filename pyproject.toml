@@ -5,12 +5,16 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "counterrow"
 version = "0.1.0"
-description = "Find a small SQLite database where two queries disagree."
+description = "Find SQL counterexamples on SQLite, PostgreSQL and MySQL."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = []
-keywords = ["sqlite", "sql", "differential-testing", "delta-debugging"]
+keywords = ["sqlite", "postgresql", "mysql", "sql", "differential-testing", "delta-debugging"]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.2,<4", "sqlglot>=30.41,<31", "sqlparse>=0.5.4,<1"]
+mysql = ["PyMySQL[rsa]>=1.1.2,<2", "sqlglot>=30.41,<31", "sqlparse>=0.5.4,<1"]
 
 [project.urls]
 Repository = "https://github.com/devshivshankarofficial/Counterrow"

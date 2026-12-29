@@ -234,7 +234,8 @@ function meta(label, value) {
 document.querySelectorAll("[data-icon]").forEach(b=>b.prepend(icon(b.dataset.icon)));
 document.title = report.case.name+" · Counterrow";
 $("case").textContent = report.case.name;
-$("engine").textContent = "SQLite "+report.sqlite_version+"  ·  Offline report";
+const databaseName = {sqlite:"SQLite",postgres:"PostgreSQL",mysql:"MySQL"}[report.engine];
+$("engine").textContent = databaseName+" "+report.engine_version+"  ·  Offline report";
 $("save").hidden = !report.sql;
 $("save").onclick = () => {
   const url = URL.createObjectURL(new Blob([report.sql],{type:"application/sql"}));
@@ -253,7 +254,7 @@ const scope = {
 };
 $("explanation").textContent=scope[stats.strategy];
 meta("Case", report.case.name);
-meta("SQLite", report.sqlite_version);
+meta(databaseName, report.engine_version);
 meta("Strategy", stats.strategy);
 if(stats.seed !== null) meta("Seed",stats.seed);
 if(stats.bound !== null) meta("Total row bound",stats.bound);

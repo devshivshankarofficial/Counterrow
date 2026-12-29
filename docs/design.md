@@ -4,7 +4,7 @@
 
 The engine looks for an input on which two query results differ. It makes no judgment about which query is correct. A difference can also expose a bug in the reference query.
 
-A case starts with one in-memory SQLite database. The runner applies the schema and compiles both queries. Every candidate gets a fresh savepoint with foreign keys deferred. Values go through parameterized INSERT statements. SQLite enforces types, CHECK expressions, uniqueness and other constraints. After all rows are inserted, a foreign key check catches dangling references, including cycles. The two queries see the same snapshot. The runner rolls it back even on failure.
+In default mode a case starts with one in-memory SQLite database. See [server execution](servers.md) for PostgreSQL and MySQL. The runner applies the schema and compiles both queries. Every candidate gets a fresh savepoint with foreign keys deferred. Values go through parameterized INSERT statements. SQLite enforces types, CHECK expressions, uniqueness and other constraints. After all rows are inserted, a foreign key check catches dangling references, including cycles. The two queries see the same snapshot. The runner rolls it back even on failure.
 
 Constraint failures count as invalid inputs. Errors executing either query stop the run. The engine reruns the reduced case twice and checks the returned rows before reporting it. This is a consistency check, so callers must still use deterministic SQL.
 
@@ -62,13 +62,13 @@ Run the command with `--json` and check the exit code. Successful checks and cou
 | Field | Meaning |
 | --- | --- |
 | `status` | different or no_difference_found |
-| `case`, `domains`, `mode`, `sqlite_version` | SQL, explicit value pools, comparison rule and engine version |
+| `case`, `domains`, `mode`, `engine`, `engine_version` | SQL, explicit value pools, comparison rule and engine version |
 | `stats` | Strategy, counts, per-table high-water marks in table order, seed or bound and reduction details |
 | `tables` | Ordered writable columns and the reduced input tuples. Rows are null if no discrepancy was found |
 | `comparison` | Before and after columns, rows, zero-based unmatched row indices and reason, or null |
 | `removals` | Zero-based table and row indices plus each deletion's comparison. A null outcome means an invalid input |
 
-JSON uses numbers for integers and finite reals. Use a parser that preserves large integer values. Blob values are objects with a blob_hex field. Infinite query results use a real field with the SQLite literal as text.
+The legacy `sqlite_version` field is null on server runs. Exact decimals, temporal values and UUIDs use type-tagged strings, such as `{"decimal":"12.50"}`. JSON uses numbers for integers and finite reals. Use a parser that preserves large integer values. Blob values are objects with a blob_hex field. Infinite query results use a real field with the SQLite literal as text.
 
 `--report` writes a report on either outcome. `--sql` and `--save-data` write only on a difference. Use a fresh output directory for each CI job to avoid mistaking an old file for a new result.
 

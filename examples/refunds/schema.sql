@@ -1,2 +1,2 @@
 CREATE TABLE sales (id INTEGER PRIMARY KEY);
-CREATE TABLE refunds (sale_id INTEGER REFERENCES sales(id));
+CREATE TABLE refunds (sale_id INTEGER, FOREIGN KEY (sale_id) REFERENCES sales(id));

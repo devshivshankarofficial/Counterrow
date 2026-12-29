@@ -7,16 +7,36 @@ import math
 import sqlite3
 from contextlib import closing
 from dataclasses import asdict
+from datetime import date, time, timedelta
+from decimal import Decimal
 from importlib.resources import files
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
+from uuid import UUID
 
 from .model import CaseError, Comparison, QueryResult, Report, Value, size
 from .runner import Runner, quote
 
 
-def literal(value: Value) -> str:
+def literal(value: Value, engine: str = "sqlite") -> str:
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, timedelta):
+        if engine == "mysql":
+            seconds, micros = divmod(abs(value) // timedelta(microseconds=1), 1000000)
+            hours, rest = divmod(seconds, 3600)
+            sign = "-" if value < timedelta(0) else ""
+            return f"'{sign}{hours:02}:{rest // 60:02}:{rest % 60:02}.{micros:06}'"
+        return f"INTERVAL '{value // timedelta(microseconds=1)} microseconds'"
+    if isinstance(value, (date, time, UUID)):
+        return literal(str(value), engine)
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    if engine == "postgres" and isinstance(value, bytes):
+        return f"decode('{value.hex()}', 'hex')"
+    if engine == "mysql" and isinstance(value, str) and ("\\" in value or "\x00" in value):
+        return f"CONVERT(X'{value.encode().hex()}' USING utf8mb4)"
     if value is None:
         return "NULL"
     if isinstance(value, bytes):
@@ -36,12 +56,18 @@ def fixture_sql(report: Report) -> str:
     """Return only INSERTs so this output can be fed straight back to --data."""
     if report.fixture is None:
         raise CaseError("No discrepancy to export")
+
+    def identifier(name: str) -> str:
+        if report.engine == "mysql":
+            return chr(96) + name.replace(chr(96), chr(96) * 2) + chr(96)
+        return quote(name)
+
     lines = ["-- Counterrow input rows"]
     for table, rows in zip(report.tables, report.fixture, strict=True):
-        names = ", ".join(quote(c.name) for c in table.columns)
+        names = ", ".join(identifier(c.name) for c in table.columns)
         for row in rows:
-            values = ", ".join(map(literal, row))
-            lines.append(f"INSERT INTO {quote(table.name)} ({names}) VALUES ({values});")
+            values = ", ".join(literal(v, report.engine) for v in row)
+            lines.append(f"INSERT INTO {identifier(table.name)} ({names}) VALUES ({values});")
     return "\n".join(lines) + "\n"
 
 
@@ -49,6 +75,8 @@ def save_database(report: Report, destination: Path) -> None:
     """Create a new SQLite file containing only the schema and reduced input."""
     if report.fixture is None:
         raise CaseError("No discrepancy to export")
+    if report.engine != "sqlite":
+        raise CaseError("Use replay_sql for server cases")
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     # A fresh runner avoids retaining deleted rows from earlier, larger probes.
@@ -80,7 +108,18 @@ def _terminated(sql: str) -> str:
 
 
 def replay_sql(report: Report) -> str:
-    """Recreate the reduced database and run both queries in a fresh SQLite database."""
+    """Recreate the reduced input in an empty database of the same engine."""
+    if report.engine != "sqlite":
+        return (
+            f"-- Counterrow reproduction for {report.engine}. Use a fresh test database.\n"
+            + _terminated(report.case.schema)
+            + "\n"
+            + fixture_sql(report)
+            + "\n-- Before\n"
+            + _terminated(report.case.before)
+            + "\n-- After\n"
+            + _terminated(report.case.after)
+        )
     return (
         "-- Counterrow reproduction. Run in an empty SQLite database.\n"
         "PRAGMA foreign_keys = ON;\nBEGIN;\n"
@@ -94,9 +133,11 @@ def replay_sql(report: Report) -> str:
     )
 
 
-def _value(value: Value, display: bool) -> Any:
+def _value(value: Value, display: bool, engine: str) -> Any:
     if display:
-        return literal(value)
+        return literal(value, engine)
+    if isinstance(value, (Decimal, date, time, timedelta, UUID)):
+        return {type(value).__name__.lower(): str(value)}
     if isinstance(value, bytes):
         return {"blob_hex": value.hex()}
     if isinstance(value, float) and not math.isfinite(value):
@@ -104,14 +145,14 @@ def _value(value: Value, display: bool) -> Any:
     return value
 
 
-def _outcome(comparison: Comparison | None, display: bool) -> dict | None:
+def _outcome(comparison: Comparison | None, display: bool, engine: str) -> dict | None:
     if comparison is None:
         return None
 
     def result(r: QueryResult, changed: list[int]) -> dict:
         return {
             "columns": r.columns,
-            "rows": [[_value(v, display) for v in row] for row in r.rows],
+            "rows": [[_value(v, display, engine) for v in row] for row in r.rows],
             "changed": changed,
         }
 
@@ -124,6 +165,7 @@ def _outcome(comparison: Comparison | None, display: bool) -> dict | None:
 
 
 def to_dict(report: Report, *, display: bool = False) -> dict:
+    engine = report.engine
     tables = []
     for i, table in enumerate(report.tables):
         tables.append(
@@ -132,23 +174,25 @@ def to_dict(report: Report, *, display: bool = False) -> dict:
                 "columns": [c.name for c in table.columns],
                 "rows": None
                 if report.fixture is None
-                else [[_value(v, display) for v in row] for row in report.fixture[i]],
+                else [[_value(v, display, engine) for v in row] for row in report.fixture[i]],
             }
         )
     return {
         "version": 1,
         "status": "different" if report.different else "no_difference_found",
-        "sqlite_version": sqlite3.sqlite_version,
+        "sqlite_version": report.engine_version if report.engine == "sqlite" else None,
+        "engine": report.engine,
+        "engine_version": report.engine_version,
         "case": asdict(report.case),
         "mode": report.mode,
         "domains": {
-            k: [_value(v, display) for v in values] for k, values in report.domains.items()
+            k: [_value(v, display, engine) for v in values] for k, values in report.domains.items()
         },
         "stats": {**asdict(report.stats), "invalid": report.stats.invalid},
         "tables": tables,
-        "comparison": _outcome(report.comparison, display),
+        "comparison": _outcome(report.comparison, display, engine),
         "removals": [
-            {"table": r.table, "row": r.row, "outcome": _outcome(r.outcome, display)}
+            {"table": r.table, "row": r.row, "outcome": _outcome(r.outcome, display, engine)}
             for r in report.removals
         ],
     }
@@ -172,7 +216,7 @@ def summary(report: Report) -> str:
     s = report.stats
     result = "DIFFERENT" if report.different else "NO DIFFERENCE FOUND"
     lines = [
-        f"{result}  {_short(report.case.name)}  [{report.mode}]",
+        f"{result}  {_short(report.case.name)}  [{report.mode}]  {report.engine} {report.engine_version}",
         f"  {s.strategy}  |  {s.checked} checked  |  {s.invalid} invalid",
     ]
     if s.strategy == "sample":
