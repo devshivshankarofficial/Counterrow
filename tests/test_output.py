@@ -110,13 +110,15 @@ class CommandLineTests(unittest.TestCase):
             self.assertEqual(obj["version"], 1)
             self.assertEqual(obj["status"], "different")
             self.assertEqual(obj["comparison"]["after"]["rows"], [[101, 9800]])
-            self.assertEqual(embedded(html.read_text())["sql"], sql.read_text())
+            self.assertEqual(embedded(html.read_text(encoding="utf-8"))["sql"], sql.read_text())
             code, stdout, stderr = run_cli(
                 folder, "--after", folder / "fixed.sql", "--data", data, "--report", html
             )
             self.assertEqual((code, stderr), (0, ""))
             self.assertIn("NO DIFFERENCE FOUND", stdout)
-            self.assertEqual(embedded(html.read_text())["status"], "no_difference_found")
+            self.assertEqual(
+                embedded(html.read_text(encoding="utf-8"))["status"], "no_difference_found"
+            )
 
     def test_exit_status_for_invalid_case(self):
         folder = EXAMPLES / "refunds"

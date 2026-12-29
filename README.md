@@ -8,11 +8,40 @@ A billing query can run without errors and still count one payment twice. Give C
 
 Python 3.11+ · SQLite 3.37+ · Standard library only · Runs locally
 
-[Quick start](#find-the-bug-in-one-command) · [Bring your own queries](#test-your-own-queries) · [Python API](#use-as-a-library) · [How it works](docs/design.md) · [Contributing](CONTRIBUTING.md)
+[Quick start](#quick-start) · [Bring your own queries](#test-your-own-queries) · [Python API](#use-as-a-library) · [How it works](docs/design.md) · [Contributing](CONTRIBUTING.md)
 
 ![A Counterrow report showing how a second item turns 4900 cents into 9800 cents](docs/billing.png)
 
-## Find the bug in one command
+## Quick start
+
+[Download the source ZIP](https://github.com/devshivshankarofficial/Counterrow/archive/refs/heads/main.zip), extract it and open a terminal in the folder containing `pyproject.toml`. You need Python 3.11 or newer with SQLite 3.37 or newer. No package installation or database server is required.
+
+**macOS and Linux**
+
+~~~sh
+python3 -m counterrow demo --report demo.html
+~~~
+
+**Windows PowerShell**
+
+~~~powershell
+py -3 -m counterrow demo --report demo.html
+~~~
+
+Look for **Demo passed** and open `demo.html` in a browser. The demo finds a missing sale caused by a NULL refund, then checks the fix on all 35 valid inputs in its small search space. A successful demo exits with 0. Omit `--report` to rerun without writing a file.
+
+For the remaining examples on Windows, replace `python3` with `py -3` and run each command on one line without the trailing backslashes.
+
+### Take Counterrow to another computer
+
+Run `python3 scripts/build_zipapp.py` from the source folder. Copy just `dist/counterrow.pyz` to any machine with a compatible Python and SQLite. The archive includes the demo and offline report template. Bring your own case folder to test other queries.
+
+~~~sh
+python3 counterrow.pyz demo
+python3 counterrow.pyz check path/to/case --report review.html
+~~~
+
+## Find the billing bug
 
 Run the included billing example from the project root.
 
@@ -134,10 +163,11 @@ Exit codes are **0** for no difference found, **1** for a reproducible differenc
 
 ## Use as a library
 
-To install the library and the `counterrow` command in your Python environment, run
+To install the library and the `counterrow` command, run these commands in a virtual environment from the project root. After installation, the demo works from any directory.
 
 ~~~sh
 python3 -m pip install .
+counterrow demo
 ~~~
 
 ~~~python

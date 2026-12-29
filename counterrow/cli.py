@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+from .demo import demo
 from .model import Case, CaseError
 from .output import fixture_sql, render_html, replay_sql, save_database, summary, to_dict
 from .search import check
@@ -17,6 +18,8 @@ def parser() -> argparse.ArgumentParser:
         prog="counterrow", description="Find data that breaks a SQL rewrite."
     )
     commands = root.add_subparsers(dest="command", required=True)
+    sample = commands.add_parser("demo", help="verify the installation with a built-in SQL example")
+    sample.add_argument("--report", type=Path, help="write a new offline HTML file")
     run = commands.add_parser("check", help="compare two SELECT queries on SQLite")
     run.add_argument("case", type=Path, help="directory with schema.sql, before.sql and after.sql")
     run.add_argument("--before", type=Path, help="override before.sql with this file")
@@ -59,6 +62,8 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
+        if args.command == "demo":
+            return demo(args.report)
         if args.seed is not None and (args.exhaustive is not None or args.data):
             raise CaseError("--seed applies only to sampling")
         if args.data and args.domains:
@@ -67,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
 
         def read(path: Path) -> str:
             inputs.add(path.resolve())
-            return path.read_text(encoding="utf-8")
+            return path.read_text(encoding="utf-8-sig")
 
         directory = args.case
         case = Case(
