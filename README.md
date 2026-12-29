@@ -1,5 +1,7 @@
 # Counterrow
 
+[![Test suite](https://github.com/devshivshankarofficial/Counterrow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/devshivshankarofficial/Counterrow/actions/workflows/ci.yml)
+
 **Find a small database where two SQLite queries disagree.**
 
 A billing query can run without errors and still count one payment twice. Give Counterrow your schema, the original query and a proposed rewrite. It generates inputs, runs both queries and removes rows until the discrepancy is easy to inspect. Keep the result as a regression test or send a reviewer a single offline HTML file.
@@ -33,6 +35,30 @@ The four rows in `out/rows.sql` reproduce the problem. `out/replay.sql` also inc
 ~~~sh
 sqlite3 -header -column :memory: < out/replay.sql
 ~~~
+
+### Open the failure in a SQLite client
+
+Use `--save-db` to turn the saved rows into a database you can inspect in DB Browser for SQLite, DBeaver or the SQLite shell. You can also pass this option directly to the initial search.
+
+~~~sh
+python3 -m counterrow check examples/billing --data out/rows.sql --save-db out/billing.sqlite
+~~~
+
+The command returns **1** because it reproduced the bug. Open `out/billing.sqlite` and run this query to see which rows the join created.
+
+~~~sql
+SELECT p.id AS payment, i.id AS item, p.cents
+FROM payments AS p
+JOIN items AS i ON i.order_id = p.order_id
+ORDER BY p.id, i.id;
+~~~
+
+| payment | item | cents |
+| ---: | ---: | ---: |
+| 1 | 1 | 4900 |
+| 1 | 2 | 4900 |
+
+Both rows point to payment 1. The database contains the reduced input and its schema. Choose a fresh filename for each export. Counterrow refuses to overwrite an existing file.
 
 ## Catch the fix that passes the test
 
@@ -98,6 +124,7 @@ The sampler reads SQLite schema metadata and looks for literals in common predic
 | Reduce an existing failure | `--data fixture.sql` with INSERT statements |
 | Override a query file | `--before FILE` or `--after FILE` |
 | Choose result semantics | `--mode bag`, `--mode set` or `--mode ordered` |
+| Open the reduced input in SQLite | `--save-db FILE` |
 | Write evidence | `--report FILE`, `--sql FILE`, `--save-data FILE` |
 | Integrate with another tool | `--json` |
 
@@ -145,6 +172,6 @@ python3 -m unittest discover -v
 
 The integration tests use real in-memory SQLite databases. [The design guide](docs/design.md) covers reduction guarantees, safety, the JSON format and optional browser tests. [CI](.github/workflows/ci.yml) checks the package, examples and offline report.
 
-Use trusted SQL and synthetic or redacted inputs. Reports embed query text, domains and example data. Review them before sharing.
+Use trusted SQL and synthetic or redacted inputs. Reports embed query text, domains and example data. Exported databases contain the reduced rows in plain SQLite format. Review them before sharing.
 
 [MIT license](LICENSE)

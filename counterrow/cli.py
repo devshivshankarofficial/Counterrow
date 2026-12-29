@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from .model import Case, CaseError
-from .output import fixture_sql, render_html, replay_sql, summary, to_dict
+from .output import fixture_sql, render_html, replay_sql, save_database, summary, to_dict
 from .search import check
 
 
@@ -48,6 +48,11 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--report", type=Path, help="write a self-contained HTML report")
     run.add_argument("--sql", type=Path, help="write standalone SQL on a difference")
     run.add_argument("--save-data", type=Path, help="write reduced INSERTs on a difference")
+    run.add_argument(
+        "--save-db",
+        type=Path,
+        help="create a new SQLite file with the reduced input on a difference",
+    )
     return root
 
 
@@ -90,8 +95,13 @@ def main(argv: list[str] | None = None) -> int:
         if report.different:
             outputs.extend([(args.sql, replay_sql), (args.save_data, fixture_sql)])
         paths = [path.resolve() for path, _ in outputs if path]
+        database = args.save_db if report.different else None
+        if database:
+            paths.append(database.resolve())
         if len(paths) != len(set(paths)) or set(paths) & inputs:
             raise CaseError("Inputs and outputs must use separate paths")
+        if database:
+            save_database(report, database)
         for path, render in outputs:
             if path:
                 path.parent.mkdir(parents=True, exist_ok=True)
