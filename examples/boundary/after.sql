@@ -1,0 +1,2 @@
+SELECT COUNT(*) AS in_window FROM events
+WHERE recorded_at BETWEEN 1735689600 AND 1735776000;

@@ -1,0 +1,9 @@
+{
+  "items.id": [1, 2],
+  "items.order_id": [101],
+  "orders.id": [101],
+  "payments.id": [1, 2],
+  "payments.order_id": [101],
+  "payments.state": ["captured", "pending"],
+  "payments.cents": [4900, 1250]
+}
